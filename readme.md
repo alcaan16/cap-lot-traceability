@@ -1,7 +1,7 @@
-#### Parte de un portfolio de tres proyectos sobre el mismo hilo funcional — recepción → lote → FEFO → alerta de caducidad. Ver el conjunto en [alcaan16.es](https://alcaan16.es/)
+#### Parte de un portfolio de tres proyectos sobre el mismo hilo funcional: recepción → lote → FEFO → alerta de caducidad. Ver el conjunto en [alcaan16.es](https://alcaan16.es/)
 ---
 
-# Trazabilidad de Lote — Logística de Producción
+# Trazabilidad de Lote: Logística de Producción
 
 Aplicación CAP que modela la trazabilidad de lote en un proceso de producción: desde el lote recibido
 de proveedor hasta el lote interno de producto terminado, aplicando consumo FEFO (First-Expired,
@@ -12,7 +12,7 @@ First-Out) cuando la producción tira de varias partidas a la vez.
 En una planta de producción, cada lote de materia prima que llega de proveedor tiene su propia fecha
 de caducidad, y la producción diaria no suele consumir un único lote: cuando el de hoy no basta, se
 completa con el del día anterior, o con el que quede disponible que caduque antes. Ese reparto entre
-varios lotes es exactamente lo que hay que poder reconstruir después — ante una alerta sanitaria o una
+varios lotes es exactamente lo que hay que poder reconstruir después, ante una alerta sanitaria o una
 reclamación de cliente, se necesita poder ir del producto terminado hacia atrás hasta el origen exacto
 de cada kilo, sin depender de un registro en papel.
 
@@ -23,7 +23,7 @@ componen cada lote interno.
 ## 2. Stack y arquitectura
 
 - **SAP Cloud Application Programming Model (CAP)**, Node.js, JavaScript (ES6+)
-- **SQLite** como base de datos, en memoria — sin persistencia entre reinicios (ver alcance técnico)
+- **SQLite** como base de datos, en memoria, sin persistencia entre reinicios (ver alcance técnico)
 - **OData V4** como protocolo de servicio
 - **SAP Fiori preview** (generada automáticamente por CAP) para navegar las entidades sin UI propia
 
@@ -31,16 +31,17 @@ componen cada lote interno.
 db/schema.cds                → modelo de datos (8 entidades)
 srv/logistica-service.cds    → definición del servicio: proyecciones + 2 operaciones custom
 srv/logistica-service.js     → lógica de negocio: handlers de validación y consumo FEFO
-srv/logistica-service-ui.cds → anotaciones Fiori (Productos, Pedidos)
+srv/annotations.cds          → anotaciones Fiori (Productos, Pedidos)
+test/fefo.test.js            → 5 tests de registrarProduccion y stockProducto (Jest + cds.test)
 ```
 
 El modelo tiene dos bloques con propósitos distintos:
 
-- **Catálogo y pedidos** (`Categorias`, `Productos`, `Proveedores`, `Pedidos`, `ItemsPedido`) —
+- **Catálogo y pedidos** (`Categorias`, `Productos`, `Proveedores`, `Pedidos`, `ItemsPedido`):
   ejercicio de CAP con asociaciones, composición y lógica de servicio (cálculo automático de
   precio/subtotal, recálculo de total del pedido). Se mantiene como apoyo técnico; no forma parte de
   la trazabilidad.
-- **Trazabilidad de lote** (`LotesProveedor`, `LotesInternos`, `ConsumosLote`) — el caso real del
+- **Trazabilidad de lote** (`LotesProveedor`, `LotesInternos`, `ConsumosLote`): el caso real del
   proyecto, descrito abajo.
 
 ## 3. Alcance técnico
@@ -54,13 +55,13 @@ El modelo tiene dos bloques con propósitos distintos:
   antes), reparte el consumo entre tantos lotes como haga falta, y deja el rastro completo en
   `ConsumosLote`.
 - Validación atómica: si no hay stock suficiente en los lotes de proveedor, la operación se rechaza
-  **antes** de escribir nada — no deja lotes internos ni consumos a medias.
+  **antes** de escribir nada, no deja lotes internos ni consumos a medias.
 - Función `stockProducto`: cantidad disponible real de un producto, calculada en el momento sumando
-  `cantidadDisponible` de sus lotes de proveedor — no un contador que alguien tiene que mantener a
+  `cantidadDisponible` de sus lotes de proveedor, no un contador que alguien tiene que mantener a
   mano.
 - Servicio OData V4 con las 8 entidades expuestas y las 2 operaciones custom.
 - Datos de ejemplo para `LotesProveedor` (3 lotes de Aceite de Oliva 5L, fechas de caducidad
-  distintas) — se cargan solos al arrancar, listos para reproducir el caso FEFO sin preparar nada.
+  distintas), se cargan solos al arrancar, listos para reproducir el caso FEFO sin preparar nada.
   Es el único producto del catálogo de ejemplo con lotes: los demás (palet, cinta de embalaje,
   escáner) son bienes duraderos a los que no les corresponde caducidad, y el modelo no se la fuerza.
 
@@ -70,7 +71,7 @@ El modelo tiene dos bloques con propósitos distintos:
   no usa XSUAA ni HANA Cloud. Decisión tomada desde el inicio del proyecto, no una limitación por
   falta de tiempo.
 - **Sin persistencia real entre reinicios.** SQLite en memoria se regenera desde los `.csv` de
-  `db/data/` cada vez que `cds watch` recarga — lo que incluye los 3 lotes de ejemplo (se recargan
+  `db/data/` cada vez que `cds watch` recarga, lo que incluye los 3 lotes de ejemplo (se recargan
   solos, no hay que recrearlos). Cualquier lote adicional creado a mano durante una prueba sí se
   pierde al reiniciar.
 - **Sin autenticación.** No hay XSUAA ni control de usuario; cualquiera con acceso a la URL puede
@@ -80,7 +81,7 @@ El modelo tiene dos bloques con propósitos distintos:
 - **Generación de `numeroLoteInterno` no segura ante concurrencia.** Cuenta los lotes internos del día
   y suma uno; con llamadas simultáneas reales podría repetirse un número. Suficiente para una demo, no
   para producción.
-- **Orden FEFO indefinido si `fechaCaducidad` es nula** en algún lote — depende de cómo trate SQLite
+- **Orden FEFO indefinido si `fechaCaducidad` es nula** en algún lote: depende de cómo trate SQLite
   los valores nulos en `ORDER BY`. No resuelto.
 - **`Pedidos`/`ItemsPedido` no está conectado a los lotes.** Es un ejercicio de CAP independiente
   (catálogo + pedido de cliente), no un segundo caso de trazabilidad.
@@ -91,12 +92,19 @@ El modelo tiene dos bloques con propósitos distintos:
 git clone https://github.com/alcaan16/cap-lot-traceability.git
 cd cap-lot-traceability
 npm install
+npm i -g @sap/cds-dk   # si no tienes ya la CLI de CAP
 cds watch
+```
+
+Tests (no hace falta tener el servidor arrancado):
+
+```bash
+npm test
 ```
 
 El servicio queda disponible en `http://localhost:4004/api/logistica/`. Todo el catálogo viene con
 datos de ejemplo desde `db/data/`, incluidos **3 lotes de proveedor ya cargados** del mismo producto
-con fechas de caducidad distintas — no hace falta crear nada a mano para ver la trazabilidad:
+con fechas de caducidad distintas, no hace falta crear nada a mano para ver la trazabilidad:
 
 ```bash
 # Ver los 3 lotes de partida
@@ -124,9 +132,9 @@ aproximado.
 ![Modelo de datos: trazabilidad de lote](docs/modelo-datos-trazabilidad.svg)
 
 **Secuencia real, ejecutada sobre los datos de ejemplo del repositorio** (Aceite de Oliva 5L, 3 lotes
-de proveedor con caducidad distinta — ver sección 4).
+de proveedor con caducidad distinta, ver sección 4).
 
-Petición — producir 100 unidades, más de lo que cabe en el lote que antes caduca (80):
+Petición: producir 100 unidades, más de lo que cabe en el lote que antes caduca (80):
 
 ```bash
 curl -si -X POST http://localhost:4004/api/logistica/registrarProduccion \
@@ -134,7 +142,7 @@ curl -si -X POST http://localhost:4004/api/logistica/registrarProduccion \
   -d '{"productoId":"30000000-0000-0000-0000-000000000004","cantidadProducida":100,"fechaProduccion":"2026-08-20"}'
 ```
 
-Respuesta — se crea el lote interno:
+Respuesta: se crea el lote interno:
 
 ```json
 {
@@ -146,7 +154,7 @@ Respuesta — se crea el lote interno:
 }
 ```
 
-`LotesProveedor` antes y después de la operación — el lote que caduca antes se agota, el siguiente
+`LotesProveedor` antes y después de la operación: el lote que caduca antes se agota, el siguiente
 pierde solo lo que faltaba, el que caduca más tarde no se toca:
 
 | Lote | Caducidad | Disponible antes | Disponible después |
@@ -155,7 +163,7 @@ pierde solo lo que faltaba, el que caduca más tarde no se toca:
 | LOTE-2026-002 | 2027-09-01 | 65 | **45** |
 | LOTE-2026-003 | 2028-01-15 | 50 | 50 (sin tocar) |
 
-`ConsumosLote` — de dónde salió exactamente la producción:
+`ConsumosLote`: de dónde salió exactamente la producción:
 
 | Lote de proveedor consumido | Cantidad |
 |---|---|
