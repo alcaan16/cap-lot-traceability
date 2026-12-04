@@ -31,7 +31,8 @@ componen cada lote interno.
 db/schema.cds                → modelo de datos (8 entidades)
 srv/logistica-service.cds    → definición del servicio: proyecciones + 2 operaciones custom
 srv/logistica-service.js     → lógica de negocio: handlers de validación y consumo FEFO
-srv/logistica-service-ui.cds → anotaciones Fiori (Productos, Pedidos)
+srv/annotations.cds          → anotaciones Fiori (Productos, Pedidos)
+test/fefo.test.js            → 5 tests de registrarProduccion y stockProducto (Jest + cds.test)
 ```
 
 El modelo tiene dos bloques con propósitos distintos:
@@ -91,7 +92,14 @@ El modelo tiene dos bloques con propósitos distintos:
 git clone https://github.com/alcaan16/cap-lot-traceability.git
 cd cap-lot-traceability
 npm install
+npm i -g @sap/cds-dk   # si no tienes ya la CLI de CAP
 cds watch
+```
+
+Tests (no hace falta tener el servidor arrancado):
+
+```bash
+npm test
 ```
 
 El servicio queda disponible en `http://localhost:4004/api/logistica/`. Todo el catálogo viene con
